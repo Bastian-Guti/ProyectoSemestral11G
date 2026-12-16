@@ -18,10 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 // Sincronización Room <-> Supabase. Supabase es la fuente principal:
 //  1. PULL: lo que hay en Supabase se guarda en Room con upsert (actualiza la fila con ese id o la crea).
 //  2. PUSH: solo se suben los registros locales cuyo id todavía NO existe en Supabase.
-//     Nunca se sobrescribe Supabase desde aquí; los cambios a registros existentes van por PATCH en cada ViewModel.
-// Si la descarga de una tabla falla (sin red, error del servidor), esa tabla no se sube:
-// sin saber qué hay en Supabase no se puede decidir qué falta.
-// Las filas remotas con id = 0 se ignoran: Room interpretaría el 0 como "sin id" y crearía un duplicado.
+//     Si el registro local es un duplicado huérfano cuyo nombre ya existe en Supabase, se borra de Room para limpiar la pantalla.
 object SyncManager {
 
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -77,12 +74,17 @@ object SyncManager {
         val remotos = runCatching { SupabaseClient.api.getClientes() }.getOrNull() ?: return
         remotos.filter { it.id != 0 }.forEach { runCatching { db.clienteDao().upsert(it) } }
 
-        // No se sube un cliente si Supabase ya tiene esa empresa (mismo nombre) con otro id
+        // Si existe un cliente en el teléfono cuyo id no está en Supabase, pero su nombre ya existe en Supabase, se elimina el duplicado local
         val idsRemotos = remotos.map { it.id }.toSet()
         db.clienteDao().getAll().first()
             .filter { it.id != 0 && it.id !in idsRemotos }
-            .filterNot { remotos.hayOtroClienteConNombre(it.nombre, it.id) }
-            .forEach { runCatching { SupabaseClient.api.crearCliente(it) } }
+            .forEach { localClient ->
+                if (remotos.hayOtroClienteConNombre(localClient.nombre, localClient.id)) {
+                    runCatching { db.clienteDao().delete(localClient) }
+                } else {
+                    runCatching { SupabaseClient.api.crearCliente(localClient) }
+                }
+            }
     }
 
     private suspend fun sincronizarUsuarios(db: AppDatabase) {
@@ -93,19 +95,31 @@ object SyncManager {
         val rutsRemotos = remotos.map { it.rut }.toSet()
         db.usuarioDao().getAllUsuarios()
             .filter { it.rut !in rutsRemotos }
-            .forEach { runCatching { SupabaseClient.api.crearUsuario(it) } }
+            .forEach { localUser ->
+                val yaExisteNombre = remotos.any { it.nombre.equals(localUser.nombre, ignoreCase = true) && it.apellido.equals(localUser.apellido, ignoreCase = true) }
+                if (yaExisteNombre) {
+                    runCatching { db.usuarioDao().deleteUsuario(localUser) }
+                } else {
+                    runCatching { SupabaseClient.api.crearUsuario(localUser) }
+                }
+            }
     }
 
     private suspend fun sincronizarLocales(db: AppDatabase) {
         val remotos = runCatching { SupabaseClient.api.getLocales() }.getOrNull() ?: return
         remotos.filter { it.id != 0 }.forEach { runCatching { db.localDao().upsert(it) } }
 
-        // No se sube un local si ese cliente ya tiene en Supabase uno con el mismo nombre o dirección
+        // Si un local en el teléfono no está en Supabase y su nombre/dirección ya existe en Supabase, se elimina el duplicado local
         val idsRemotos = remotos.map { it.id }.toSet()
         db.localDao().getAll().first()
             .filter { it.id != 0 && it.id !in idsRemotos }
-            .filter { remotos.campoRepetidoDeLocal(it) == null }
-            .forEach { runCatching { SupabaseClient.api.crearLocal(it) } }
+            .forEach { localItem ->
+                if (remotos.campoRepetidoDeLocal(localItem) != null) {
+                    runCatching { db.localDao().delete(localItem) }
+                } else {
+                    runCatching { SupabaseClient.api.crearLocal(localItem) }
+                }
+            }
     }
 
     private suspend fun sincronizarEquipos(db: AppDatabase) {
@@ -115,7 +129,14 @@ object SyncManager {
         val idsRemotos = remotos.map { it.id }.toSet()
         db.equipoDao().getAll().first()
             .filter { it.id != 0 && it.id !in idsRemotos }
-            .forEach { runCatching { SupabaseClient.api.crearEquipo(it) } }
+            .forEach { localEquipo ->
+                val yaExiste = remotos.any { it.localId == localEquipo.localId && it.nombre.equals(localEquipo.nombre, ignoreCase = true) }
+                if (yaExiste) {
+                    runCatching { db.equipoDao().delete(localEquipo) }
+                } else {
+                    runCatching { SupabaseClient.api.crearEquipo(localEquipo) }
+                }
+            }
     }
 
     private suspend fun sincronizarOrdenes(db: AppDatabase) {

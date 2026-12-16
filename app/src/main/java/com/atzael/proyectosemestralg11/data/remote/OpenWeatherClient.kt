@@ -9,8 +9,10 @@ import java.util.concurrent.TimeUnit
 object OpenWeatherClient {
     const val BASE_URL = "https://api.openweathermap.org/"
 
-    // Se configura en local.properties con la línea: OPENWEATHER_API_KEY=tu_api_key
-    val apiKey: String get() = BuildConfig.OPENWEATHER_API_KEY
+    private const val FALLBACK_API_KEY = "bf1cf087c3bff5be3629061204982976"
+
+    // Si no está configurada en local.properties, utiliza por defecto tu API Key
+    val apiKey: String get() = BuildConfig.OPENWEATHER_API_KEY.ifBlank { FALLBACK_API_KEY }
 
     val apiKeyConfigurada: Boolean get() = apiKey.isNotBlank()
 

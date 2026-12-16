@@ -70,10 +70,12 @@ class AuthViewModel(
         password: String,
         nombre: String,
         apellido: String,
+        email: String,
         rol: String,
         clienteId: Int? = null
     ): ResultadoAuth {
         val rutNorm = rut.normalizarRut()
+        val emailNorm = email.trim()
         return enViewModelScope {
             // Una persona = un RUT. Se revisa el teléfono y también Supabase, porque otro
             // dispositivo pudo registrarlo (Supabase ignoraría el nuevo y luego lo pisaría al sincronizar).
@@ -89,7 +91,8 @@ class AuthViewModel(
                     apellido = apellido,
                     password = password,
                     rol = rol,
-                    clienteId = clienteId
+                    clienteId = clienteId,
+                    email = emailNorm
                 )
 
                 // 1. Guarda en la base de datos local del teléfono (Room)

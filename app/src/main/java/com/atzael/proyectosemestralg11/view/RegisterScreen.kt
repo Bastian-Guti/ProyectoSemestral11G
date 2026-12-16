@@ -1,9 +1,13 @@
 package com.atzael.proyectosemestralg11.view
 
+import android.util.Patterns
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
@@ -15,8 +19,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.atzael.proyectosemestralg11.model.Cliente
 import com.atzael.proyectosemestralg11.model.RolUsuario
 import com.atzael.proyectosemestralg11.util.esRutValido
@@ -29,12 +31,13 @@ fun RegisterScreen(
     modifier: Modifier = Modifier,
     onBackToLogin: () -> Unit,
     clientes: List<Cliente> = emptyList(),
-    // Devuelve el mensaje de error, o null si el registro fue exitoso
-    onRegisterSuccess: suspend (String, String, String, String, String, Int?) -> String? = { _, _, _, _, _, _ -> null }
+    // Devuelve el mensaje de error, o null si el registro fue exitoso: (rut, password, nombre, apellido, email, rol, clienteId)
+    onRegisterSuccess: suspend (String, String, String, String, String, String, Int?) -> String? = { _, _, _, _, _, _, _ -> null }
 ) {
     val scope = rememberCoroutineScope()
     var nombre by remember { mutableStateOf("") }
     var apellido by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var rut by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -48,6 +51,7 @@ fun RegisterScreen(
     var clienteSeleccionado by remember { mutableStateOf<Cliente?>(null) }
 
     val isRutInvalid = rut.isNotBlank() && !rut.esRutValido() && rut.length >= 8
+    val isEmailInvalid = email.isNotBlank() && !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val hasRoleError = roleError != null
     val boxColor = if (hasRoleError) MaterialTheme.colorScheme.error else Color.White
 
@@ -100,6 +104,27 @@ fun RegisterScreen(
                 },
                 label = { Text("Apellido") },
                 singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            )
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = { 
+                    email = it
+                    errorMessage = null
+                },
+                label = { Text("Correo Electrónico (Gmail)") },
+                leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Correo") },
+                singleLine = true,
+                isError = isEmailInvalid,
+                supportingText = {
+                    if (isEmailInvalid) {
+                        Text(text = "Correo electrónico no válido")
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
@@ -225,7 +250,7 @@ fun RegisterScreen(
                     ) {
                         Checkbox(
                             checked = isClienteSelected,
-                            onCheckedChange = {
+                            onCheckedChange = { 
                                 isClienteSelected = it
                                 if (it) {
                                     isTecnicoSelected = false
@@ -286,8 +311,11 @@ fun RegisterScreen(
             Button(
                 onClick = {
                     when {
-                        nombre.isBlank() || apellido.isBlank() || rut.isBlank() || password.isBlank() || confirmPassword.isBlank() -> {
+                        nombre.isBlank() || apellido.isBlank() || email.isBlank() || rut.isBlank() || password.isBlank() || confirmPassword.isBlank() -> {
                             errorMessage = "Por favor complete todos los campos"
+                        }
+                        isEmailInvalid -> {
+                            errorMessage = "Ingrese un correo electrónico válido"
                         }
                         !rut.esRutValido() -> {
                             errorMessage = "RUT inválido"
@@ -311,7 +339,7 @@ fun RegisterScreen(
                             }
                             val clienteId = if (isClienteSelected) clienteSeleccionado?.id else null
                             scope.launch {
-                                errorMessage = onRegisterSuccess(rut, password, nombre, apellido, role, clienteId)
+                                errorMessage = onRegisterSuccess(rut, password, nombre, apellido, email.trim(), role, clienteId)
                             }
                         }
                     }
