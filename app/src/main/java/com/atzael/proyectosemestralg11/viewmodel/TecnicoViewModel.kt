@@ -318,6 +318,10 @@ class TecnicoViewModel(
     }
 
     companion object {
-        private val ESTADOS_ABIERTOS = listOf(EstadoOrden.ACEPTADA, EstadoOrden.EN_CURSO)
+        private val ESTADOS_ABIERTOS = listOf(
+            EstadoOrden.PENDIENTE,
+            EstadoOrden.ACEPTADA,
+            EstadoOrden.EN_CURSO
+        )
     }
 }

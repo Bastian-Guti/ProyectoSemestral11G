@@ -1,3 +1,3 @@
 # ProyectoSemestralG11
 
-arreglo de sincronizacion entre la API y la App
+Adición de Gmail al registro, correcto funcionamiento de Alertas Climáticas y actualización de la base de datos.

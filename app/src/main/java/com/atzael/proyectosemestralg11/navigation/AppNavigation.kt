@@ -126,8 +126,8 @@ fun AppNavigation() {
             RegisterScreen(
                 onBackToLogin = { navController.cerrarPantalla(Rutas.Registro.route) },
                 clientes = clientesRegistrados,
-                onRegisterSuccess = { rut, password, nombre, apellido, rol, clienteId ->
-                    when (val resultado = authViewModel.registrarUsuario(rut, password, nombre, apellido, rol, clienteId)) {
+                onRegisterSuccess = { rut, password, nombre, apellido, email, rol, clienteId ->
+                    when (val resultado = authViewModel.registrarUsuario(rut, password, nombre, apellido, email, rol, clienteId)) {
                         is ResultadoAuth.Error -> resultado.mensaje
                         is ResultadoAuth.Exito -> {
                             navController.cerrarPantalla(Rutas.Registro.route)
